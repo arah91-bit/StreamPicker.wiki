@@ -112,7 +112,7 @@ search lanes. On top of that you can add:
 - a **direct usenet lane** — it searches your Newznab indexers, mounts the
   NZB with [nzbdav](https://github.com/nzbdav-dev/nzbdav), and streams from
   your provider without downloading the release (see
-  [USENET-NUVIO-GUIDE.md](USENET-NUVIO-GUIDE.md));
+  [USENET-NUVIO-GUIDE.md](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide));
 - MediaFusion or Prowlarr as additional sources;
 - **any other Stremio addons you already use** — including your existing
   AIOStreams instance. Their results get pulled in and re-verified by the
