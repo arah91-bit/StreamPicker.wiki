@@ -1,4 +1,4 @@
-# Usenet streaming with stream-picker, nzbdav, SABnzbd, and Caddy
+# Usenet streaming with stream-picker, nzbdav, and Caddy
 
 This guide takes you from "I have a Stremio-compatible player with a debrid
 provider and another addon" to a fully self-hosted stack that adds **direct
@@ -10,12 +10,10 @@ Usenet streaming**. By the end you'll have:
   your player as "Auto Stream").
 - **nzbdav** — WebDAV mount server that turns NZBs into streamable files
   without downloading them.
-- **SABnzbd** — full Usenet downloader for permanent downloads and a complete
-  Usenet backend.
 
 Your debrid key, indexer URLs, and NNTP provider credentials are wired in
-through the stream-picker dashboard. stream-picker never speaks NNTP; your NNTP
-logins live in nzbdav and/or SABnzbd.
+through the stream-picker dashboard. stream-picker never speaks NNTP; your
+NNTP logins live only in nzbdav.
 
 ## How the pieces fit together
 
@@ -35,9 +33,6 @@ logins live in nzbdav and/or SABnzbd.
                 PUT the NZB into nzbdav,
                 nzbdav mounts and streams
                 from your NNTP provider(s)
-
-    SABnzbd runs alongside nzbdav as the full downloader for anything you
-    want to keep permanently; nzbdav handles on-demand streaming.
 ```
 
 For each title you open, stream-picker races all lanes at once:
@@ -94,8 +89,6 @@ stream-picker/
 │   └── stream-picker-config.key
 ├── data/                  (created by stream-picker)
 ├── nzbdav-config/         (created by nzbdav)
-├── sabnzbd-config/        (created by SABnzbd)
-├── downloads/             (SABnzbd completed downloads)
 ├── caddy-data/            (Caddy certs)
 └── caddy-config/
 ```
@@ -179,22 +172,6 @@ services:
     networks:
       - media
 
-  sabnzbd:
-    image: linuxserver/sabnzbd:latest
-    container_name: sabnzbd
-    restart: unless-stopped
-    environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: "Etc/UTC"
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./sabnzbd-config:/config
-      - ./downloads:/downloads
-    networks:
-      - media
-
 networks:
   media:
     driver: bridge
@@ -252,42 +229,25 @@ docker compose up -d
 The `secrets/stream-picker-config.key` file is the master key that encrypts
 dashboard secrets at rest; back it up separately from `./data`.
 
-## 5. Configure SABnzbd
-
-1. Open `http://<host>:8080`. Run the quick-start wizard (language, theme,
-   optional login password).
-2. Go to **Config → Servers → Add Server** and enter your NNTP provider(s):
-   host, port, SSL setting, username, password, and max connections per your
-   provider's documentation.
-3. Go to **Config → General → Security** and note the **API Key**. Neither
-   stream-picker nor nzbdav uses it — keep it somewhere safe in case you later
-   connect SABnzbd to other apps (like an *arr).
-4. Set a **Categories** path if you want organized downloads, or leave the
-   defaults. Completed downloads land in `./downloads/complete`.
-
-SABnzbd is your full downloader. It is not required for stream-picker's
-streaming lane, but a complete Usenet stack usually runs both: SABnzbd for
-permanent downloads and nzbdav for on-demand streaming.
-
-## 6. Configure nzbdav
+## 5. Configure nzbdav
 
 Open `http://<host>:3000` and complete the initial admin account.
 
-1. **Settings → Usenet** — add your NNTP provider(s). Use the same host, port,
-   SSL, username, password, and connection limit you gave SABnzbd. Adding more
-   than one provider improves article completion.
+1. **Settings → Usenet** — add your NNTP provider(s): host, port, SSL setting,
+   username, password, and max connections per your provider's documentation.
+   Adding more than one provider improves article completion.
 2. **Settings → WebDAV** — set a WebDAV username and password. These become
    stream-picker's `NZBDAV_USER` / `NZBDAV_PASS`.
-3. **Settings → SABnzbd** — copy the API key shown here. This is the key for
-   nzbdav's *own* SABnzbd-compatible API — it has nothing to do with the real
-   SABnzbd, and the two apps never talk to each other. Paste it into
-   stream-picker's optional nzbdav **API key** field if you want
-   queue/history visibility in the dashboard; you can skip it otherwise.
+3. **Settings → SABnzbd** — copy the API key shown here. Don't let the name
+   fool you: this is the key for nzbdav's *own* SABnzbd-compatible API —
+   nzbdav emulates SABnzbd, and the real SABnzbd plays no part in this setup.
+   Paste it into stream-picker's optional nzbdav **API key** field if you
+   want queue/history visibility in the dashboard; you can skip it otherwise.
 
 nzbdav also supports an rclone sidecar for the *arr "infinite library" flow.
 You don't need that for this streaming setup — skip it.
 
-## 7. Configure stream-picker
+## 6. Configure stream-picker
 
 1. Open `http://<host>:8011/` in a browser on your LAN. First visit shows a
    one-time admin account creation (any username, password ≥12 characters);
@@ -324,7 +284,7 @@ Two rules that bite people:
 Every config change — wizard or Settings page — applies only after the
 **Restart** button (or `docker compose restart`). Nothing applies live.
 
-## 8. DNS (one-time)
+## 7. DNS (one-time)
 
 Point your domain or subdomain to your server's public IP (search "what is my
 IP" in a browser to see it) at your registrar or DNS provider:
@@ -341,7 +301,7 @@ Ubuntu/Debian).
 Caddy will issue the certificate the first time a request hits port 443. If
 you're behind a residential NAT or CGNAT, use a tunnel instead of Caddy.
 
-## 9. Install in your player
+## 8. Install in your player
 
 After setup, the dashboard's **Overview** tab shows install links with Copy
 buttons. The URL shapes (swap in your base and secret):
@@ -362,7 +322,7 @@ Add Addon**), paste the manifest URL, and install. There is no `stremio://`
 deep link; install is paste-the-URL. Your existing addon install keeps working
 untouched — the player shows results from all installed addons together.
 
-## 10. Verify it works
+## 9. Verify it works
 
 1. Play a popular title in your player. Usenet results show up as `NZB` entries
    in the stream list alongside the debrid ones.
@@ -396,8 +356,7 @@ Back these up and you can rebuild everything from scratch:
 - `secrets/stream-picker-config.key` — without it, the encrypted dashboard
   secrets in `data/config.json` are unreadable.
 - `data/` — your stream-picker settings and learned source health.
-- `nzbdav-config/` and `sabnzbd-config/` — your provider credentials and
-  downloader settings.
+- `nzbdav-config/` — your provider credentials and mount settings.
 
 ## Troubleshooting
 
@@ -437,10 +396,11 @@ No. stream-picker's Usenet lane is independent: it searches your indexers and
 streams through nzbdav using your NNTP provider(s). Most debrid plans do not
 include Usenet anyway; check your provider's docs if you're unsure.
 
-**Do I need SABnzbd if I'm only streaming?**
-Technically no — nzbdav can stream directly from your NNTP provider without a
-separate downloader. SABnzbd is included because a complete Usenet stack usually
-wants a full downloader for permanent media and repairs.
+**Why doesn't this setup include SABnzbd (or another downloader)?**
+It isn't needed — nzbdav talks to your provider directly and only *emulates*
+the SABnzbd API. If you later want permanent, download-and-keep Usenet
+downloads, you can add a classic downloader alongside this stack; it shares
+nothing with the streaming path.
 
 **Do I need to keep my other Stremio addon?**
 Optional. Keep it installed as-is, uninstall it, or plug its manifest URL into
@@ -455,8 +415,8 @@ indexers, can pull from multiple providers, verifies playability, and races
 Usenet against your debrid lanes.
 
 **Where do my provider credentials live?**
-Only in nzbdav and/or SABnzbd. stream-picker talks WebDAV/HTTP to nzbdav and
-never speaks NNTP, so NNTP logins never leave those containers.
+Only in nzbdav. stream-picker talks WebDAV/HTTP to nzbdav and never speaks
+NNTP, so NNTP logins never leave that container.
 
 **Do config changes need a restart?**
 Yes — always. Settings are read at process start; use the dashboard Restart
