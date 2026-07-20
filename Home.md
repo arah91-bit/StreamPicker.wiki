@@ -54,9 +54,34 @@ there are mobile variants (1080p cap) for phones.
   viewer can't tell it happened.
 - Every playback URL carries backup candidates, so if a source dies
   mid-episode it fails over instead of erroring out.
-- HLS sources get their playlists rewritten through the proxy too, which
-  fixes referer-gated and IP-locked hosts and adds the same read-ahead
-  caching.
+
+**HTTPS streams get filtered, not trusted.** Direct HTTP(S) links — the kind
+MediaFusion, scraper sources, and custom addons return — are the flakiest
+streams in any setup, and a lot of work went into them specifically:
+
+- **Error pages masquerading as video.** Expired tokens and geo-blocks come
+  back as HTML or JSON behind a cheerful HTTP 200 — filters and seeder
+  counts can't see that. Every candidate's first bytes are sniffed, both the
+  declared content-type and the actual container magic, so a "stream" that's
+  really an error page never makes your list.
+- **A playlist is not a video.** An `.m3u8` is a ~1 KB text file, so probing
+  it directly proves nothing. The probe walks master playlist → variant →
+  the first real media segment and measures *that*, reads the declared
+  resolution/bandwidth/codecs out of the master playlist, and sums the
+  segment durations to catch clips and samples hiding inside playlists.
+- **Referer- and IP-locked hosts.** A link that worked for the machine that
+  scraped it often 403s when your TV fetches it — wrong headers, wrong IP.
+  Playlists are rewritten through the proxy so the upstream host only ever
+  sees the server's headers and address.
+- **HLS used to dodge the whole safety net.** Hundreds of tiny segment
+  requests meant no stats, no read-ahead, no rejection detection. Now
+  segments get the same treatment as file streams: read-ahead caching,
+  per-session delivery stats, player-rejection detection (playlist fetched
+  but no segments ever pulled = dead link), and automatic recovery to
+  another candidate when segments start failing mid-episode.
+- **Container compatibility.** MP4/MKV are preferred over raw transport
+  streams when starting playback, and encrypted (AES) HLS segments are
+  handled correctly instead of being rejected as unrecognizable bytes.
 
 **It learns what your devices can't play.** If your TV chokes on a codec,
 that rejection is remembered and matching releases get demoted — for that
