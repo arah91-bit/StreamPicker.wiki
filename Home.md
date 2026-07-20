@@ -125,15 +125,7 @@ probe/playback telemetry — so when something does go wrong, you can see why
 instead of guessing. Secrets are encrypted at rest, and the dashboard is
 LAN-only by default.
 
-## Honest limitations
 
-I've been running it daily and it's been solid, but it's not perfect:
-
-- Once, an Italian-only audio stream slipped through for an English show.
-  The audio gate catches most of these, but not all.
-- For obscure non-English shows where metadata only lists the English name,
-  it sometimes returns nothing. I believe that's a metadata problem, not a
-  search problem.
 - It's a niche addon: it requires self-hosting and a real setup effort
   (Docker, a domain, API keys). There's a
   [step-by-step guide](USENET-NUVIO-GUIDE.md), but this isn't install-and-go.
