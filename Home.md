@@ -128,7 +128,7 @@ LAN-only by default.
 
 - It's a niche addon: it requires self-hosting and a real setup effort
   (Docker, a domain, API keys). There's a
-  [step-by-step guide](USENET-NUVIO-GUIDE.md), but this isn't install-and-go.
+  [step-by-step guide](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide), but this isn't install-and-go.
 
 Nothing else I've found gets as close to "the first link always plays and
 meets my quality bar," because nothing else checks the actual video stream
