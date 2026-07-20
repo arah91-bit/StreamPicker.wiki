@@ -15,6 +15,25 @@ Your debrid key, indexer URLs, and NNTP provider credentials are wired in
 through the stream-picker dashboard. stream-picker never speaks NNTP; your
 NNTP logins live only in nzbdav.
 
+## Words you'll see in this guide
+
+New to self-hosting? These are the only terms you really need:
+
+- **Docker / container** — a way to run an app in a self-contained box. Each
+  service here runs as one container; you start them all with a single command.
+- **Compose** — the file (`docker-compose.yml`) that describes those
+  containers, and the `docker compose` command that runs them.
+- **Debrid provider** — a paid service that turns torrent/usenet links into
+  fast, direct downloads. You bring an account; the addon does the rest.
+- **Usenet / NNTP provider** — a paid service you stream usenet articles from.
+  "NNTP" is just the protocol it speaks.
+- **Indexer (Newznab)** — a search engine for usenet. It returns an **NZB**: a
+  small file that says where a release lives on usenet.
+- **Reverse proxy** — a front door (here, **Caddy**) that adds HTTPS so your
+  phone can reach the addon from outside your home.
+- **WebDAV** — how stream-picker hands NZBs to nzbdav and reads the mounted
+  files back. You'll pick a username/password for it inside nzbdav.
+
 ## How the pieces fit together
 
 ```
@@ -55,11 +74,16 @@ a custom addon so its results get re-verified by the same pipeline.
   isn't installed yet, follow the official install guide for your OS —
   <https://docs.docker.com/engine/install/> — which includes the Compose
   plugin. Check it works with `docker compose version`.
-- A public domain or subdomain you can point at that machine (for Caddy's
-  automatic HTTPS). A cheap domain from any registrar is fine. If you can't
-  expose ports 80/443 or don't have a domain, use a tunnel (Cloudflare
-  Tunnel, Tailscale) instead of Caddy.
+- **Only if you'll watch away from home:** a public domain or subdomain you can
+  point at the machine (for Caddy's automatic HTTPS). A cheap domain from any
+  registrar works; no domain? a free dynamic-DNS hostname (Duck DNS is a good
+  one) works too. If your connection won't let you open ports 80/443 — common
+  on home internet behind carrier-grade NAT — skip Caddy and use a tunnel
+  instead (Cloudflare Tunnel or Tailscale Funnel both hand you a public URL).
+  Watching only on your home network for now? You can skip all of this.
 - An **API key from your debrid provider** (from its settings/account page).
+  The setup wizard has a switch for each supported debrid service — you turn on
+  the one you have and paste its key, nothing more to know.
 - **API keys and Newznab URLs** for each indexer you use (each indexer's
   profile/API page shows both).
 - **Username/password** for one or more NNTP/Usenet providers (NNTP access).
@@ -72,13 +96,17 @@ one-time/donation fee for API access.
 
 ## File layout
 
-Create one folder for the whole stack:
+Create one folder for the whole stack, then move into it — every command and
+file below happens inside this folder:
 
 ```bash
 mkdir stream-picker && cd stream-picker
 ```
 
-You'll end up with these files in it:
+Three of these you create by hand with a text editor: `docker-compose.yml`,
+`Caddyfile`, and `.env`. On a plain Linux server, `nano docker-compose.yml`
+opens an editor — paste the contents, then save with Ctrl-O, Enter, Ctrl-X.
+The rest are created for you. You'll end up with:
 
 ```
 stream-picker/
@@ -177,11 +205,12 @@ networks:
     driver: bridge
 ```
 
-> **Security:** pull a fresh nzbdav image before you start
-> (`docker pull nzbdav/nzbdav:latest`). Versions 0.2.46 through 0.6.1 had an
-> auth-bypass vulnerability; patched images were republished on 2026-03-18.
-> To confirm you're patched, open the nzbdav UI and check that the version
-> string ends in a `+260317` suffix.
+> **Security:** always pull a fresh nzbdav image before you start
+> (`docker pull nzbdav/nzbdav:latest`) so you're on the current release, and
+> re-pull whenever you update. Keep nzbdav private: its admin UI is guarded only
+> by the WebDAV login you set in step 5, so never forward port `3000` to the
+> internet. In this stack only Caddy (ports 80/443) faces the internet, and it
+> proxies stream-picker — not nzbdav.
 
 ## 2. `Caddyfile`
 
@@ -204,16 +233,33 @@ tunnel (Cloudflare Tunnel, Tailscale Funnel) instead. Point
 
 ## 3. `.env`
 
-Create `.env` in the same directory:
+`.env` holds two settings. First generate your addon secret — run this and copy
+the output:
 
 ```bash
-ADDON_SECRET=          # openssl rand -hex 24
+openssl rand -hex 24
+```
+
+Now create `.env` in the same directory and paste that value after
+`ADDON_SECRET=` (no quotes, no spaces):
+
+```bash
+ADDON_SECRET=paste-the-openssl-output-here
 ADDON_PUBLIC_URL=https://streams.example.com
 ```
 
-`ADDON_SECRET` becomes a path segment in every addon URL — keep it private.
-`ADDON_PUBLIC_URL` is the address your player uses for both manifest fetches
-and playback, so it must be reachable from your phone.
+`ADDON_SECRET` becomes a secret path segment in every addon URL — keep it
+private; it's what stops someone who guesses your domain from using your addon.
+`ADDON_PUBLIC_URL` is the address your player uses for manifest fetches and
+playback, so it must be reachable from your phone. Watching only on your home
+network for now? Leave the `ADDON_PUBLIC_URL` line out — you can add it later in
+the dashboard.
+
+> **This guide has you create three separate secrets — don't mix them up:**
+> `ADDON_SECRET` (here); the **config encryption key** file in step 4 (it
+> encrypts your saved keys on disk); and a **dashboard login** you choose on
+> first visit in step 6 (a username and a password of at least 12 characters).
+> Different jobs, different places.
 
 ## 4. Start the stack
 
@@ -226,8 +272,21 @@ docker compose pull
 docker compose up -d
 ```
 
-The `secrets/stream-picker-config.key` file is the master key that encrypts
-dashboard secrets at rest; back it up separately from `./data`.
+Those first three commands create the **config encryption key** (the second of
+your three secrets) *before* the containers start — the file has to exist first,
+or Docker would create an empty folder in its place. It's the master key that
+encrypts dashboard secrets at rest; back it up separately from `./data`.
+
+Check that everything came up:
+
+```bash
+docker compose ps
+```
+
+All three containers should read `running`. **Caddy will log certificate errors
+until you finish the DNS step (§7)** — that's expected and harmless; nothing
+else depends on it. You can do all of the setup below over your home network
+first and leave turning on outside-the-home access for last.
 
 ## 5. Configure nzbdav
 
@@ -238,11 +297,12 @@ Open `http://<host>:3000` and complete the initial admin account.
    Adding more than one provider improves article completion.
 2. **Settings → WebDAV** — set a WebDAV username and password. These become
    stream-picker's `NZBDAV_USER` / `NZBDAV_PASS`.
-3. **Settings → SABnzbd** — copy the API key shown here. Don't let the name
-   fool you: this is the key for nzbdav's *own* SABnzbd-compatible API —
-   nzbdav emulates SABnzbd, and the real SABnzbd plays no part in this setup.
-   Paste it into stream-picker's optional nzbdav **API key** field if you
-   want queue/history visibility in the dashboard; you can skip it otherwise.
+3. **Settings → SABnzbd** — copy the API key shown here and keep it handy for
+   step 6. Don't let the name fool you: this is the key for nzbdav's *own*
+   SABnzbd-compatible API — nzbdav emulates SABnzbd, and the real SABnzbd plays
+   no part in this setup. Step 6's nzbdav card has an optional **API key** field
+   for it; filling it just adds queue/history visibility to the dashboard, so
+   skip it if you don't care about that.
 
 nzbdav also supports an rclone sidecar for the *arr "infinite library" flow.
 You don't need that for this streaming setup — skip it.
@@ -253,20 +313,24 @@ You don't need that for this streaming setup — skip it.
    one-time admin account creation (any username, password ≥12 characters);
    later visits use the browser's normal Basic-auth prompt.
 2. You land on the guided setup at `/setup` (auto-shown until at least one
-   source is configured). Switch on these cards:
-   - **Debrid** — paste your debrid provider's API key. It's validated against
-     the provider's API and live-tested with a real stream search; one key
-     mints the two torrent search lanes automatically.
+   source is configured). It has more cards than the list below — other source
+   types, automation, extra metadata; leave anything you don't have switched
+   off. For this usenet setup, switch on:
+   - **Debrid services** — switch on the card for the debrid service you have
+     and paste its API key. It's validated against the provider and live-tested
+     with a real stream search; that one key mints both torrent search lanes
+     automatically.
    - **Usenet indexers** — one per line, format `name | api-url | apikey`.
      Paste the URL and key from each indexer's profile/API page. The URL must
      be the full Newznab `/api` endpoint (for example:
      `https://api.example-indexer.com/api`).
    - **nzbdav** — URL `http://nzbdav:3000` (works because both containers
      share the `media` network), plus the WebDAV username/password you created
-     in nzbdav's UI. The API key is optional; it only enables queue visibility.
+     in nzbdav's UI. The **API key** field is the optional one from step 5 —
+     leave it blank if you skipped it.
    - **TMDB** (optional, recommended) — free API key for titles/languages.
-   - **Watch away from home** — this should already match `ADDON_PUBLIC_URL`
-     (`https://streams.example.com`).
+   - **Watch away from home** — the public address from your `.env`
+     (`https://streams.example.com`). Leave it blank if you're home-only.
 3. The wizard live-tests everything before saving: each indexer with a
    Newznab `t=caps` query, nzbdav with an authenticated WebDAV PROPFIND to
    `/nzbs/`. Then **Set up my streams** → **Finish** restarts the addon.
@@ -284,7 +348,10 @@ Two rules that bite people:
 Every config change — wizard or Settings page — applies only after the
 **Restart** button (or `docker compose restart`). Nothing applies live.
 
-## 7. DNS (one-time)
+## 7. Turn on access from outside your home (DNS — one-time)
+
+This is the last phase, and it's optional: do it once you've confirmed things
+work on your home network, or skip it entirely if you only ever watch at home.
 
 Point your domain or subdomain to your server's public IP (search "what is my
 IP" in a browser to see it) at your registrar or DNS provider:
