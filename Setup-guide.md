@@ -58,7 +58,7 @@ a custom addon so its results get re-verified by the same pipeline.
 - A public domain or subdomain you can point at that machine (for Caddy's
   automatic HTTPS). A cheap domain from any registrar is fine. If you can't
   expose ports 80/443 or don't have a domain, use a tunnel (Cloudflare
-  Tunnel, Tailscale) instead of Caddy. Duck DNS is a great choice for first time setup. 
+  Tunnel, Tailscale) instead of Caddy.
 - An **API key from your debrid provider** (from its settings/account page).
 - **API keys and Newznab URLs** for each indexer you use (each indexer's
   profile/API page shows both).
