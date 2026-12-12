@@ -46,14 +46,15 @@ there are mobile variants (1080p cap) for phones.
 
 **Playback that survives bad sources.**
 
-- Everything is proxied through the home server. By default it caches to
-  disk as it plays — a small stall upstream never becomes a stall on the TV
-  (there's a plain pass-through toggle if you'd rather not use the disk).
-- If two debrid providers hold a byte-identical copy of the same file, it
-  can switch between them mid-stream — proactively, before a stall — and the
-  viewer can't tell it happened.
-- Every playback URL carries backup candidates, so if a source dies
-  mid-episode it fails over instead of erroring out.
+- With buffering enabled, the proxy serves cached bytes first. After a seek
+  or restart, a long resumed read can queue up to 64 MiB in memory once the
+  player has consumed 2 MiB. Up to three readers can do this at once.
+  Short requests and additional readers pass straight through.
+- Before proactively switching sources, the proxy checks that the backup
+  matches the file and delivers new bytes. This keeps a working connection
+  available if the backup sends headers and then stalls.
+- HLS prefetch leaves room for segments the player needs now. If the source
+  stays slower than playback, the buffer can still run out.
 
 **HTTPS streams get filtered, not trusted.** Direct HTTP(S) links — the kind
 MediaFusion, scraper sources, and custom addons return — are the flakiest
