@@ -1,5 +1,7 @@
 # Why I built Stream Picker
 
+**[New here? Follow the illustrated setup guide](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide)**
+
 I wanted something that would work for my wife and family: turn on the
 player's "auto-play first source" option and have it *just work*, 99.9% of
 the time. I couldn't get there with what existed, so I built this.
@@ -23,13 +25,10 @@ the bytes.**
 
 ## What it does
 
-**It probes every candidate before showing it to you.** Each stream is
-opened for real: does the first byte arrive fast enough? Is it actually a
-video? Does it have the runtime of a real episode, or is it a 3-minute clip?
-ffprobe inspects the bytes the probe already pulled to learn the real codecs
-and bitrate. Only candidates that pass get served — and the #1 result is a
-link that has *already proven it plays*. That's the whole trick behind the
-99.9%.
+**It checks the top result before handing it to your player.** Stream Picker
+opens candidates, checks the first bytes and uses ffprobe when available to
+inspect the tracks. A successful probe is evidence that the stream can start.
+The source still has to keep up during playback.
 
 **Two addons, one search.**
 
@@ -111,9 +110,9 @@ only audio is neither English nor the title's original language.
 search lanes. On top of that you can add:
 
 - a **direct usenet lane** — it searches your Newznab indexers, mounts the
-  NZB with [nzbdav](https://github.com/nzbdav-dev/nzbdav), and streams from
+  NZB with InfiniDysk, and streams from
   your provider without downloading the release (see
-  [[Setup guide](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide)](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide));
+  [Setup guide](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide));
 - MediaFusion or Prowlarr as additional sources;
 - **any other Stremio addons you already use** — including your existing
   AIOStreams instance. Their results get pulled in and re-verified by the
@@ -127,9 +126,8 @@ instead of guessing. Secrets are encrypted at rest, and the dashboard is
 LAN-only by default.
 
 
-- It's a niche addon: it requires self-hosting and a real setup effort
-  (Docker, a domain, API keys). There's a
-  [step-by-step guide](https://github.com/arah91-bit/StreamPicker/wiki/Setup-guide), but this isn't install-and-go.
+You can start on your home network with Docker and one source. If you already
+have a Jellyfin library, it can be your only source.
 
 Nothing else I've found gets as close to "the first link always plays and
 meets my quality bar," because nothing else checks the actual video stream
